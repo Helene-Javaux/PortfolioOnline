@@ -1,0 +1,201 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import PhotoGrid from '../../components/PhotoGrid.astro';
+import Lightbox from '../../components/Lightbox.astro';
+import { galleryCover, galleryFiles } from '../../lib/photos';
+import { devisUrl, url } from '../../lib/url';
+import { SITE } from '../../config';
+
+/**
+ * Reportage complet d'un événement (ex: vernissage), pensé pour être envoyé
+ * en lien direct. Absent du menu : la page de la prestation liée y renvoie.
+ */
+export async function getStaticPaths() {
+  const reportages = await getCollection('reportages');
+  return reportages
+    .filter((reportage) => {
+      // Pas encore de photos : on ne génère pas la page plutôt que de
+      // casser le build (et la prestation n'affiche pas de lien).
+      const ready = galleryFiles('reportages', reportage.id).length > 0;
+      if (!ready) {
+        console.warn(
+          `[reportages] "${reportage.id}" ignoré : aucune photo dans src/assets/photos/reportages/${reportage.id}/`,
+        );
+      }
+      return ready;
+    })
+    .map((reportage) => ({
+      params: { slug: reportage.id },
+      props: { reportage },
+    }));
+}
+
+const { reportage } = Astro.props;
+const data = reportage.data;
+
+const files = galleryFiles('reportages', reportage.id);
+const photos = files.map(({ image }) => image);
+const alts = files.map(({ file }) => data.alts?.[file]);
+const cover = data.cover
+  ? galleryCover('reportages', reportage.id, data.cover)
+  : photos[0]!;
+
+const dateLabel = new Intl.DateTimeFormat('fr-BE', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+}).format(data.date);
+const isoDate = data.date.toISOString().slice(0, 10);
+
+const service = data.service
+  ? (await getCollection('services')).find((s) => s.id === data.service)
+  : undefined;
+
+const byArtist = data.artist ? ` de ${data.artist}` : '';
+const seoTitle = `Vernissage « ${data.title} »${data.artist ? ` — ${data.artist}` : ''}, ${data.venue}`;
+const seoDescription = `Reportage photo du vernissage de l'exposition « ${data.title} »${byArtist} au ${data.venue} (${data.city}), le ${dateLabel}. Par ${SITE.name}, photographe d'événements.`;
+
+const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'ImageGallery',
+  name: seoTitle,
+  description: seoDescription,
+  url: pageUrl,
+  inLanguage: 'fr',
+  numberOfItems: photos.length,
+  author: { '@id': new URL('/#business', Astro.site).href },
+  about: {
+    '@type': 'ExhibitionEvent',
+    name: data.title,
+    startDate: isoDate,
+    location: {
+      '@type': 'Place',
+      name: data.venue,
+      address: { '@type': 'PostalAddress', addressLocality: data.city },
+    },
+    ...(data.artist && { performer: { '@type': 'Person', name: data.artist } }),
+  },
+};
+---
+
+<Layout
+  title={seoTitle}
+  description={seoDescription}
+  ogPhoto={cover}
+  ogPosition={data.ogPosition ?? 'attention'}
+  ogType="article"
+  ogImageAlt={`Vernissage de l'exposition « ${data.title} »${byArtist}, ${data.venue}`}
+  structuredData={structuredData}
+>
+  <header class="container xpage-head">
+    <p class="exp-label">Reportage — Vernissage</p>
+    <h1>
+      « {data.title} »
+      {data.artist && <em>{data.artist}</em>}
+    </h1>
+    <p class="xreportage__meta">
+      <span>{data.venue}, {data.city}</span>
+      <span aria-hidden="true">·</span>
+      <time datetime={isoDate}>{dateLabel}</time>
+    </p>
+    {data.description && <p class="xpage-head__intro">{data.description}</p>}
+    <hr class="exp-rule" />
+  </header>
+
+  <div class="container">
+    <PhotoGrid
+      photos={photos}
+      alts={alts}
+      altPrefix={`Vernissage « ${data.title} »${byArtist}`}
+      justifiedRows
+    />
+  </div>
+
+  <section class="xgallery-cta" data-reveal>
+    <div class="container">
+      <p class="exp-label exp-label--center">Votre prochain vernissage</p>
+      <h2>Un événement à <em>photographier</em> ?</h2>
+      <p>
+        Galeries, centres culturels, artistes : je couvre vos vernissages et
+        vos soirées, en Belgique comme au Luxembourg. Devis gratuit, réponse
+        sous 24 h.
+      </p>
+      <div class="xgallery-cta__actions">
+        <a href={devisUrl(service?.data.contactType ?? 'Événement')} class="xbtn">
+          Demander un devis
+        </a>
+        {
+          service && (
+            <a href={url(`/prestations/${service.id}/`)} class="xbtn xbtn--ghost">
+              La prestation {service.data.title.toLowerCase()}
+            </a>
+          )
+        }
+      </div>
+    </div>
+  </section>
+
+  <Lightbox />
+</Layout>
+
+<style>
+  .xpage-head {
+    padding-block: clamp(7rem, 16vw, 10rem) 0;
+  }
+
+  .xpage-head h1 em {
+    display: block;
+    font-size: 0.55em;
+    color: var(--exp-accent);
+  }
+
+  .xreportage__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--exp-text);
+  }
+
+  .xpage-head__intro {
+    color: var(--exp-muted);
+    max-width: 44rem;
+  }
+
+  .xgallery-cta {
+    margin-top: clamp(4rem, 10vw, 7rem);
+    padding-block: clamp(4rem, 9vw, 6rem);
+    text-align: center;
+    background:
+      radial-gradient(60% 120% at 50% 0%, var(--exp-accent-soft) 0%, transparent 65%),
+      var(--exp-surface);
+    border-top: 1px solid var(--exp-line);
+  }
+
+  .xgallery-cta h2 {
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+
+  .xgallery-cta h2 em {
+    color: var(--exp-accent);
+  }
+
+  .xgallery-cta p:not(.exp-label) {
+    color: var(--exp-muted);
+    max-width: 32rem;
+    margin: 0 auto 2.25rem;
+  }
+
+  .xgallery-cta__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+  }
+</style>

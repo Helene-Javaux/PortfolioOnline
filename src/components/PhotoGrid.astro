@@ -6,15 +6,38 @@ import type { ImageMetadata } from 'astro';
  * Grille de photos d'une galerie.
  * Par defaut, toutes les vignettes gardent la meme empreinte visuelle.
  * En mode preserveOriginalRatio, chaque image garde son ratio d'origine.
+ * En mode justifiedRows, les photos d'une même rangée ont la même hauteur,
+ * verticales et paysages mélangées, dans l'ordre des fichiers.
  */
 interface Props {
   photos: ImageMetadata[];
   /** Prefixe du texte alternatif, ex: "Wild Care" -> "Wild Care - photo 3" */
   altPrefix: string;
   preserveOriginalRatio?: boolean;
+  /** Textes alternatifs propres a chaque photo (meme ordre que photos) */
+  alts?: (string | undefined)[];
+  /**
+   * Rangées justifiées : chaque photo garde son ratio, toutes celles d'une
+   * rangée ont la même hauteur et la rangée occupe toute la largeur.
+   * Pensé pour un reportage qui mêle vertical et paysage.
+   */
+  justifiedRows?: boolean;
+  /**
+   * Avec justifiedRows : nombre de photos 16:9 qui tiennent côte à côte sur
+   * grand écran (72rem et plus). Plus il est élevé, plus les photos sont
+   * petites. Sur tablette, toujours 2 ; sur mobile, une photo par ligne.
+   */
+  perRowWide?: number;
 }
 
-const { photos, altPrefix, preserveOriginalRatio = false } = Astro.props;
+const {
+  photos,
+  altPrefix,
+  preserveOriginalRatio = false,
+  alts = [],
+  justifiedRows = false,
+  perRowWide = 2,
+} = Astro.props;
 
 // Version grand format (lightbox) generee pour chaque photo
 const fullSizes = await Promise.all(
@@ -22,9 +45,22 @@ const fullSizes = await Promise.all(
     getImage({ src: p, width: 1800, format: 'webp', quality: 80 }),
   ),
 );
+
+// Photo paysage : servie plus large (elle occupe plus de place)
+const isWide = (p: ImageMetadata) =>
+  (preserveOriginalRatio || justifiedRows) && p.width > p.height * 1.2;
 ---
 
-<div class:list={['photo-grid', { 'photo-grid--original-ratio': preserveOriginalRatio }]}>
+<div
+  class:list={[
+    'photo-grid',
+    {
+      'photo-grid--original-ratio': preserveOriginalRatio && !justifiedRows,
+      'photo-grid--justified': justifiedRows,
+    },
+  ]}
+  style={justifiedRows ? `--per-row-wide: ${perRowWide}` : undefined}
+>
   {
     photos.map((photoSrc, i) => (
       <a
@@ -34,14 +70,16 @@ const fullSizes = await Promise.all(
         data-full={fullSizes[i]!.src}
         aria-label={`Agrandir : ${altPrefix} - photo ${i + 1} sur ${photos.length}`}
         data-reveal
-        style={`--reveal-delay: ${(i % 3) * 0.08}s`}
+        style={`--reveal-delay: ${(i % 3) * 0.08}s; --ratio: ${(photoSrc.width / photoSrc.height).toFixed(4)}`}
       >
         <Image
           src={photoSrc}
-          alt={`${altPrefix} - photo ${i + 1}`}
-          width={720}
-          widths={[400, 720, 1000]}
-          sizes="(max-width: 40rem) 100vw, (max-width: 64rem) 50vw, 33vw"
+          alt={alts[i] ?? `${altPrefix} - photo ${i + 1}`}
+          width={isWide(photoSrc) ? 1400 : 720}
+          widths={isWide(photoSrc) ? [800, 1400, 2000] : [400, 720, 1000]}
+          sizes={isWide(photoSrc)
+            ? '(max-width: 36rem) 100vw, 60vw'
+            : '(max-width: 40rem) 100vw, (max-width: 64rem) 50vw, 33vw'}
           loading={i === 0 ? 'eager' : 'lazy'}
         />
       </a>
@@ -85,6 +123,61 @@ const fullSizes = await Promise.all(
   .photo-grid--original-ratio .photo-grid__item img {
     height: auto;
     object-fit: contain;
+  }
+
+  /*
+   * Rangées justifiées : chaque photo part d'une largeur proportionnelle à
+   * son ratio (--ratio × hauteur de base), puis la place restante de la
+   * rangée est répartie au prorata du ratio. Toutes les photos d'une rangée
+   * gardent donc la même hauteur. Le pseudo-élément final absorbe la place
+   * restante de la dernière rangée, qui reste à la hauteur de base.
+   *
+   * Hauteur de base : --row-max, ramenée si besoin à ce qu'il faut pour que
+   * --per-row photos 16:9 (ratio 1,78) tiennent côte à côte, gouttières
+   * comprises. Sans ce plafond, une photo panoramique se retrouverait seule
+   * sur sa rangée, étirée sur toute la largeur.
+   */
+  .photo-grid--justified {
+    display: flex;
+    flex-wrap: wrap;
+    container-type: inline-size;
+    --row-max: 15rem;
+    --per-row: 2;
+  }
+
+  .photo-grid--justified::after {
+    content: '';
+    flex: 10000 1 0;
+  }
+
+  .photo-grid--justified .photo-grid__item {
+    --row-h: min(
+      var(--row-max),
+      (100cqw - (var(--per-row) - 1) * 1.5rem) / (var(--per-row) * 1.78)
+    );
+    flex: var(--ratio) 1 calc(var(--ratio) * var(--row-h));
+    aspect-ratio: var(--ratio);
+    background: transparent;
+  }
+
+  @media (min-width: 48rem) {
+    .photo-grid--justified {
+      --row-max: 16rem;
+    }
+  }
+
+  @media (min-width: 72rem) {
+    .photo-grid--justified {
+      --row-max: 22rem;
+      --per-row: var(--per-row-wide, 2);
+    }
+  }
+
+  /* Mobile : une photo par ligne, pleine largeur */
+  @media (max-width: 36rem) {
+    .photo-grid--justified .photo-grid__item {
+      flex: 1 1 100%;
+    }
   }
 
   .photo-grid__item:hover img,

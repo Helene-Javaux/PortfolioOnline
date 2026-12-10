@@ -26,11 +26,13 @@ src/
 ├── assets/photos/          ← LES PHOTOS (voir « Ajouter du contenu »)
 │   ├── projects/<slug>/    photos d'un projet (galerie « séries »)
 │   ├── services/<slug>/    photos d'une galerie de prestation
+│   ├── reportages/<slug>/  photos d'un reportage complet (ex: vernissage)
 │   ├── home/               visuels dédiés à la home (hors galeries)
 │   └── about/              portrait de la page à propos
 ├── content/                ← LES MÉTADONNÉES (fichiers YAML)
 │   ├── projects/<slug>.yaml
 │   ├── services/<slug>.yaml
+│   ├── reportages/<slug>.yaml
 │   ├── prints/<nom>.yaml   tirages de la boutique
 │   └── tarifs/<nom>.yaml   cartes tarifaires (page prestations)
 ├── components/             composants réutilisables (PhotoGrid, Lightbox…)
@@ -41,6 +43,7 @@ src/
 │   ├── contact.astro
 │   ├── series/             galerie des séries personnelles (`/series/<slug>/`)
 │   ├── prestations/        landing page par prestation (`/prestations/<slug>/`)
+│   ├── reportages/         reportage complet, hors menu (`/reportages/<slug>/`)
 │   └── boutique/           page dédiée par tirage (`/boutique/<slug>/`)
 ├── lib/                    helpers (découverte des photos, envoi Web3Forms)
 └── config.ts               coordonnées, clés Web3Forms, infos légales
@@ -81,6 +84,10 @@ message d'erreur explicite au lieu d'envoyer.
 
 C'est tout — la page `/series/mon-projet/` est générée au prochain build.
 
+Pour une **série** surtout en paysage, `justifiedRows: true` affiche les
+photos en rangées à hauteur égale (verticales et paysages côte à côte, dans
+l'ordre des fichiers) au lieu de la grille à colonnes égales.
+
 Pour un **service**, le champ optionnel `featured` choisit les trois photos du
 « gallery wall » sur la page Prestations (la 1re en grand, les deux autres
 empilées à côté). Sans lui : la `cover`, puis les premières photos du dossier.
@@ -93,6 +100,34 @@ Le champ optionnel `ogPosition` (projets et services) règle le recadrage de
 l'image d'aperçu affichée quand on partage la page (WhatsApp, Facebook…),
 tirée de la `cover` : `center` par défaut, `attention` pour viser le sujet
 (utile pour un visage ou un animal en photo verticale).
+
+### Ajouter un reportage complet (vernissage, événement…)
+
+Une page à envoyer en lien direct (prospection), absente du menu. La page de
+la prestation indiquée par `service` affiche un lien vers elle, sous ses
+propres photos.
+
+1. Déposer les photos dans `src/assets/photos/reportages/mon-reportage/`,
+   nommées `01-xxx.jpg`, `02-xxx.jpg`… dans l'ordre voulu.
+2. Créer `src/content/reportages/mon-reportage.yaml` :
+
+   ```yaml
+   title: Nom de l'exposition
+   artist: Nom de l'artiste      # facultatif
+   venue: Nom du lieu
+   city: Ville
+   date: 2026-09-17
+   service: evenementiel         # prestation qui affiche le lien
+   cover: 03-xxx.jpg             # facultatif (défaut : la 1re photo)
+   ogPosition: attention         # recadrage de l'aperçu de partage
+   description: >-
+     Court texte de contexte.
+   alts:                         # facultatif, texte alternatif par photo
+     03-xxx.jpg: L'artiste devant une de ses sculptures
+   ```
+
+La page `/reportages/mon-reportage/` est générée au build. Tant que le dossier
+de photos est vide, elle est ignorée (avertissement dans la console du build).
 
 ### Ajouter une photo à une galerie existante
 

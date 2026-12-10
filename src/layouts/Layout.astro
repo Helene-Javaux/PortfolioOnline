@@ -24,9 +24,23 @@ interface Props {
   ogPhoto?: ImageMetadata;
   // Recadrage de l'aperçu (voir `ogPosition` dans content.config.ts)
   ogPosition?: 'center' | 'top' | 'bottom' | 'attention' | 'entropy';
+  // 'article' pour une page de contenu daté (reportage), 'website' sinon
+  ogType?: 'website' | 'article';
+  // Description de l'image d'aperçu (accessibilité des réseaux sociaux)
+  ogImageAlt?: string;
+  // Données structurées schema.org propres à la page
+  structuredData?: Record<string, unknown>;
 }
 
-const { title, description = SITE.description, ogPhoto, ogPosition = 'center' } = Astro.props;
+const {
+  title,
+  description = SITE.description,
+  ogPhoto,
+  ogPosition = 'center',
+  ogType = 'website',
+  ogImageAlt,
+  structuredData,
+} = Astro.props;
 
 const fullTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — Photographe à Bruxelles`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -100,7 +114,7 @@ const analytics = import.meta.env.PROD && CLOUDFLARE_ANALYTICS_TOKEN !== '';
 
     <link rel="sitemap" href={url('/sitemap-index.xml')} />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="fr_BE" />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={fullTitle} />
@@ -109,10 +123,14 @@ const analytics = import.meta.env.PROD && CLOUDFLARE_ANALYTICS_TOKEN !== '';
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    {ogImageAlt && <meta property="og:image:alt" content={ogImageAlt} />}
     <meta name="twitter:card" content="summary_large_image" />
 
     {Astro.url.pathname === url('/') && (
       <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    )}
+    {structuredData && (
+      <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
     )}
 
 

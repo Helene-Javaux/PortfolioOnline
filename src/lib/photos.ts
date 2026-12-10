@@ -22,16 +22,30 @@ const byPath = new Map<string, ImageMetadata>(
 
 const collator = new Intl.Collator('fr', { numeric: true });
 
-/** Photos d'une galerie, ex: galleryPhotos('projects', 'wild-care'). */
-export function galleryPhotos(
-  category: 'projects' | 'services',
+/** Dossiers de galeries sous src/assets/photos/. */
+export type GalleryCategory = 'projects' | 'services' | 'reportages';
+
+/**
+ * Photos d'une galerie avec leur nom de fichier, triées
+ * (utile pour retrouver un texte alternatif déclaré dans le YAML).
+ */
+export function galleryFiles(
+  category: GalleryCategory,
   slug: string,
-): ImageMetadata[] {
+): { file: string; image: ImageMetadata }[] {
   const prefix = `${category}/${slug}/`;
   return [...byPath.entries()]
     .filter(([path]) => path.startsWith(prefix))
     .sort(([a], [b]) => collator.compare(a, b))
-    .map(([, image]) => image);
+    .map(([path, image]) => ({ file: path.slice(prefix.length), image }));
+}
+
+/** Photos d'une galerie, ex: galleryPhotos('projects', 'wild-care'). */
+export function galleryPhotos(
+  category: GalleryCategory,
+  slug: string,
+): ImageMetadata[] {
+  return galleryFiles(category, slug).map(({ image }) => image);
 }
 
 /** Photo précise par chemin relatif à src/assets/photos/, ex: 'about/portrait.jpg'. */
@@ -47,7 +61,7 @@ export function photo(path: string): ImageMetadata {
 
 /** Vignette (cover) d'une galerie déclarée dans son fichier YAML. */
 export function galleryCover(
-  category: 'projects' | 'services',
+  category: GalleryCategory,
   slug: string,
   cover: string,
 ): ImageMetadata {
@@ -60,7 +74,7 @@ export function galleryCover(
  * premières photos du dossier pour toujours en renvoyer `count`.
  */
 export function galleryFeatured(
-  category: 'projects' | 'services',
+  category: GalleryCategory,
   slug: string,
   cover: string,
   featured: string[] = [],
