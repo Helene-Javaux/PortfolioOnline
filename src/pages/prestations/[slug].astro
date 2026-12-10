@@ -1,9 +1,10 @@
 ---
+import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import PhotoGrid from '../../components/PhotoGrid.astro';
 import Lightbox from '../../components/Lightbox.astro';
-import { galleryCover, galleryPhotos } from '../../lib/photos';
+import { galleryCover, galleryFiles, galleryPhotos } from '../../lib/photos';
 import { devisUrl, url } from '../../lib/url';
 
 export async function getStaticPaths() {
@@ -24,6 +25,22 @@ const tarif = (await getCollection('tarifs')).find((t) => t.id === service.id);
 const related = service.data.relatedProject
   ? (await getCollection('projects')).find((p) => p.id === service.data.relatedProject)
   : undefined;
+
+// Reportages complets rattachés à cette prestation (ceux qui ont des photos,
+// les seuls dont la page est générée — voir reportages/[slug].astro)
+const dateFormat = new Intl.DateTimeFormat('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const reportages = (await getCollection('reportages'))
+  .filter((r) => r.data.service === service.id)
+  .map((r) => ({ reportage: r, files: galleryFiles('reportages', r.id) }))
+  .filter(({ files }) => files.length > 0)
+  .sort((a, b) => b.reportage.data.date.getTime() - a.reportage.data.date.getTime())
+  .map(({ reportage, files }) => ({
+    reportage,
+    count: files.length,
+    cover: reportage.data.cover
+      ? galleryCover('reportages', reportage.id, reportage.data.cover)
+      : files[0]!.image,
+  }));
 
 // Autres prestations pour poursuivre la visite
 const others = (await getCollection('services'))
@@ -114,6 +131,42 @@ const others = (await getCollection('services'))
       }
     </aside>
   </div>
+
+  {
+    reportages.length > 0 && (
+      <section class="container xservice-reportages" data-reveal>
+        <p class="exp-label">Reportage complet</p>
+        <div class="xservice-reportages__list">
+          {reportages.map(({ reportage, cover, count }) => (
+            <a href={url(`/reportages/${reportage.id}/`)} class="xservice-reportage">
+              <div class="xservice-reportage__media">
+                <Image
+                  src={cover}
+                  alt={`Vernissage « ${reportage.data.title} »${reportage.data.artist ? ` de ${reportage.data.artist}` : ''}`}
+                  width={640}
+                  widths={[400, 640]}
+                  sizes="(max-width: 40rem) 90vw, 22rem"
+                  loading="lazy"
+                />
+              </div>
+              <div class="xservice-reportage__text">
+                <h2>
+                  Vernissage « {reportage.data.title} »
+                  {reportage.data.artist && <span>{reportage.data.artist}</span>}
+                </h2>
+                <p>
+                  {reportage.data.venue}, {reportage.data.city} — {dateFormat.format(reportage.data.date)}
+                </p>
+                <span class="exp-arrow-link">
+                  Voir les {count} photos <span aria-hidden="true">→</span>
+                </span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )
+  }
 
   <section class="container xservice-others" data-reveal>
     <p class="exp-label">Autres prestations</p>
@@ -278,6 +331,57 @@ const others = (await getCollection('services'))
     text-align: center;
   }
 
+  .xservice-reportages {
+    margin-top: clamp(3.5rem, 8vw, 5.5rem);
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--exp-line);
+  }
+
+  .xservice-reportages__list {
+    display: grid;
+    gap: 2rem;
+  }
+
+  .xservice-reportage {
+    display: grid;
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    gap: clamp(1.5rem, 4vw, 3rem);
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .xservice-reportage__media {
+    overflow: hidden;
+  }
+
+  .xservice-reportage__media img {
+    width: 100%;
+    height: auto;
+    transition: transform 0.7s ease, opacity 0.4s ease;
+  }
+
+  .xservice-reportage:hover .xservice-reportage__media img,
+  .xservice-reportage:focus-visible .xservice-reportage__media img {
+    transform: scale(1.03);
+    opacity: 0.9;
+  }
+
+  .xservice-reportage__text h2 {
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.4rem, 3vw, 1.9rem);
+  }
+
+  .xservice-reportage__text h2 span {
+    display: block;
+    font-size: 0.6em;
+    color: var(--exp-accent);
+  }
+
+  .xservice-reportage__text p {
+    color: var(--exp-muted);
+    margin-bottom: 1rem;
+  }
+
   .xservice-others {
     margin-top: clamp(3.5rem, 8vw, 5.5rem);
     padding-top: 2.5rem;
@@ -297,6 +401,10 @@ const others = (await getCollection('services'))
 
     .xservice__panel {
       position: static;
+    }
+
+    .xservice-reportage {
+      grid-template-columns: 1fr;
     }
 
     .xservice__package-head {

@@ -24,7 +24,12 @@ const gallerySchema = z.object({
 
 const projects = defineCollection({
   loader: glob({ pattern: '*.yaml', base: './src/content/projects' }),
-  schema: gallerySchema,
+  schema: gallerySchema.extend({
+    // Rangées à hauteur égale (verticales et paysages côte à côte, dans
+    // l'ordre des fichiers) au lieu de la grille à colonnes égales.
+    // Utile pour une série surtout en paysage.
+    justifiedRows: z.boolean().default(false),
+  }),
 });
 
 const services = defineCollection({
@@ -40,6 +45,30 @@ const services = defineCollection({
     // Option du menu « Votre envie » du formulaire de contact présélectionnée
     // par les boutons « Demander un devis » (texte exact de l'<option>)
     contactType: z.string().optional(),
+  }),
+});
+
+/**
+ * Reportages de commande montrés en entier (ex: un vernissage), à envoyer
+ * en prospection. Pas d'entrée dans le menu : on y arrive par un lien direct
+ * ou depuis la page de la prestation liée (`service`).
+ * 1 fichier YAML ici + 1 dossier src/assets/photos/reportages/<slug>/.
+ */
+const reportages = defineCollection({
+  loader: glob({ pattern: '*.yaml', base: './src/content/reportages' }),
+  schema: gallerySchema.extend({
+    // Vignette facultative : à défaut, la première photo du dossier
+    cover: z.string().optional(),
+    // Contexte affiché sous le titre et repris dans la description SEO
+    artist: z.string().optional(),
+    venue: z.string(),
+    city: z.string(),
+    date: z.coerce.date(),
+    // Slug de la prestation qui affiche un lien vers ce reportage
+    service: z.string().optional(),
+    // Textes alternatifs facultatifs, par nom de fichier
+    // (à défaut : « <titre> — photo N »)
+    alts: z.record(z.string(), z.string()).optional(),
   }),
 });
 
@@ -89,4 +118,4 @@ const tarifs = defineCollection({
   }),
 });
 
-export const collections = { projects, services, prints, tarifs };
+export const collections = { projects, services, reportages, prints, tarifs };

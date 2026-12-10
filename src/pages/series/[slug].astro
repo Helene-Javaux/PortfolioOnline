@@ -38,7 +38,13 @@ const seriesPrints = (await getCollection('prints'))
   </header>
 
   <div class="container">
-    <PhotoGrid photos={photos} altPrefix={project.data.title} preserveOriginalRatio />
+    <PhotoGrid
+      photos={photos}
+      altPrefix={project.data.title}
+      preserveOriginalRatio
+      justifiedRows={project.data.justifiedRows}
+      perRowWide={3}
+    />
   </div>
 
   {

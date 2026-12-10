@@ -1,0 +1,20 @@
+# Reportage du vernissage — page /reportages/vernissage-sculptures-laurence-remacle/
+# Photos : src/assets/photos/reportages/vernissage-sculptures-laurence-remacle/
+# (nommées 01-xxx.jpg, 02-xxx.jpg… pour fixer l'ordre)
+title: Sculptures
+artist: Laurence Remacle
+venue: Cercle Munster
+city: Luxembourg
+date: 2026-09-17
+year: 2026
+service: evenementiel
+# Vignette et aperçu de partage ; sans cette ligne : la première photo
+cover: Vernissage_3.jpg
+ogPosition: attention
+description: >-
+  Le soir du vernissage de l'exposition « Sculptures » de Laurence Remacle,
+  au Cercle Munster à Luxembourg : les œuvres, l'artiste et les visiteurs
+  qui tournent autour des pièces.
+# Textes alternatifs facultatifs (accessibilité et Google), par fichier :
+# alts:
+#   01-xxx.jpg: Laurence Remacle présente une de ses sculptures à des visiteurs
